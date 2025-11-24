@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Three-tier demo -- Food</title>
+<style>
+  body { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Arial; padding: 2rem; background:#f0f2f5; }
+  h1 { color:#333; text-align:center; }
+  .card { background:white; padding:1.5rem; border-radius:12px; box-shadow:0 4px 12px rgba(0,0,0,0.1); margin:1rem auto; max-width:600px; }
+  .item { border: 1px solid #ddd; padding: 0.7rem; margin:0.5rem 0; border-radius: 8px; display:flex; justify-content:space-between; align-items:center; transition: transform 0.2s, box-shadow 0.2s; background:#fff; }
+  .item:hover { transform: translateY(-2px); box-shadow:0 6px 12px rgba(0,0,0,0.15); }
+  .item-text { max-width:70%; }
+  button { padding:0.4rem 0.8rem; border:none; border-radius:6px; cursor:pointer; font-weight:600; margin-left:5px; }
+  #add { background:#007bff; color:white; }
+  .delete-btn { background:#ff4d4d; color:white; }
+  .edit-btn { background:#28a745; color:white; }
+  input, textarea { display:block; margin:0.5rem 0; width:100%; max-width:500px; padding:0.5rem; border-radius:6px; border:1px solid #ccc; }
+</style>
+</head>
+<body>
+<h1>Three-tier demo</h1>
+
+<div class="card">
+  <h2>Items</h2>
+  <div id="items">Loading…</div>
+</div>
+
+<div class="card">
+  <h2>Add / Edit item</h2>
+  <input id="name" placeholder="Name" />
+  <textarea id="description" placeholder="Description"></textarea>
+  <button id="add">Add / Update</button>
+  <div id="msg"></div>
+</div>
+
+<script>
+const apiBase = '/api';
+let editId = null;
+
+async function loadItems(){
+  const res = await fetch(apiBase + '/items');
+  const container = document.getElementById('items');
+  if(!res.ok){ container.innerText='Error loading items'; return; }
+  const items = await res.json();
+  if(items.length===0){ container.innerText = 'No items yet'; return; }
+
+  container.innerHTML = items.map(it => `
+    <div class="item">
+      <div class="item-text">
+        <strong>${escapeHtml(it.name)}</strong><br>
+        <span>${escapeHtml(it.description||'')}</span><br>
+        <span style="font-size:0.8em;color:#666">${new Date(it.created_at).toLocaleString()}</span>
+      </div>
+      <div>
+        <button class="edit-btn" onclick="startEdit(${it.id}, '${escapeHtml(it.name)}', '${escapeHtml(it.description||'')}')">Edit</button>
+        <button class="delete-btn" onclick="deleteItem(${it.id})">Delete</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+function escapeHtml(s){ return String(s).replace(/[&<>\\\"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[c])); }
+
+async function addItem(){
+  const name = document.getElementById('name').value.trim();
+  const description = document.getElementById('description').value.trim();
+  if(!name){ document.getElementById('msg').innerText='Name required'; return; }
+
+  let res;
+  if(editId){
+    res = await fetch(apiBase + `/items/${editId}`, {
+      method:'PUT',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({name, description})
+    });
+  } else {
+    res = await fetch(apiBase + '/items', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({name, description})
+    });
+  }
+
+  if(res.ok){
+    document.getElementById('msg').innerText = editId ? 'Updated!' : 'Added!';
+    document.getElementById('name').value='';
+    document.getElementById('description').value='';
+    editId = null;
+    loadItems();
+  } else {
+    document.getElementById('msg').innerText='Error saving item';
+  }
+}
+
+function startEdit(id, name, description){
+  editId = id;
+  document.getElementById('name').value = name;
+  document.getElementById('description').value = description;
+}
+
+async function deleteItem(id){
+  const res = await fetch(apiBase + `/items/${id}`, { method:'DELETE' });
+  if(res.ok) loadItems();
+}
+
+document.getElementById('add').addEventListener('click', addItem);
+window.addEventListener('load', loadItems);
+</script>
+</body>
+</html>
